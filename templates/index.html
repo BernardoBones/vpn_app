@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CSA Lab — Acesso Seguro VPN</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --surface2: #1c2128;
+    --border: #30363d;
+    --green: #3fb950;
+    --green-dim: #1a3a20;
+    --blue: #58a6ff;
+    --red: #f85149;
+    --yellow: #d29922;
+    --text: #e6edf3;
+    --muted: #7d8590;
+    --radius: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* ── LOGIN ── */
+  #login-screen {
+    min-height: 100vh; display: flex; align-items: center; justify-content: center;
+  }
+  .login-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 40px; width: 100%; max-width: 400px;
+  }
+  .login-card .logo { text-align: center; margin-bottom: 28px; }
+  .login-card .logo .icon { font-size: 40px; }
+  .login-card .logo h1 { font-size: 1.3rem; font-weight: 600; margin-top: 8px; }
+  .login-card .logo p { color: var(--muted); font-size: 0.85rem; margin-top: 4px; }
+  .field { margin-bottom: 16px; }
+  .field label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
+  .field input {
+    width: 100%; padding: 10px 14px; background: var(--bg);
+    border: 1px solid var(--border); border-radius: var(--radius);
+    color: var(--text); font-size: 0.95rem; outline: none; transition: border .2s;
+  }
+  .field input:focus { border-color: var(--blue); }
+  .btn {
+    width: 100%; padding: 11px; background: var(--blue); color: #fff;
+    border: none; border-radius: var(--radius); font-size: 0.95rem;
+    font-weight: 600; cursor: pointer; transition: opacity .2s;
+  }
+  .btn:hover { opacity: .85; }
+  .btn.danger { background: var(--red); }
+  .btn.sm { width: auto; padding: 6px 14px; font-size: 0.82rem; font-weight: 500; }
+  .btn.ghost { background: transparent; border: 1px solid var(--border); color: var(--text); }
+  #login-error {
+    margin-top: 14px; padding: 10px 14px; background: #2d1215;
+    border: 1px solid #6e2c31; border-radius: var(--radius);
+    color: var(--red); font-size: 0.85rem; display: none;
+  }
+
+  /* ── APP ── */
+  #app-screen { display: none; flex-direction: column; min-height: 100vh; }
+  header {
+    background: var(--surface); border-bottom: 1px solid var(--border);
+    padding: 0 24px; height: 56px; display: flex; align-items: center; gap: 16px;
+  }
+  header .brand { font-weight: 700; font-size: 1rem; color: var(--text); flex: 1; }
+  header .brand span { color: var(--green); }
+  .badge {
+    padding: 3px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: 600;
+  }
+  .badge.online { background: var(--green-dim); color: var(--green); border: 1px solid var(--green); }
+  .badge.admin { background: #1c2d4a; color: var(--blue); border: 1px solid #2d4a7a; }
+  .badge.professor { background: #2d2416; color: var(--yellow); border: 1px solid #5a4510; }
+  .badge.user { background: #1e1e1e; color: var(--muted); border: 1px solid var(--border); }
+
+  .layout { display: flex; flex: 1; }
+  nav {
+    width: 220px; background: var(--surface); border-right: 1px solid var(--border);
+    padding: 20px 12px; flex-shrink: 0;
+  }
+  nav .nav-section { font-size: 0.72rem; color: var(--muted); text-transform: uppercase;
+    letter-spacing: .08em; padding: 0 8px; margin-bottom: 6px; margin-top: 20px; }
+  nav .nav-section:first-child { margin-top: 0; }
+  nav a {
+    display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+    border-radius: var(--radius); color: var(--muted); text-decoration: none;
+    font-size: 0.9rem; cursor: pointer; transition: background .15s, color .15s;
+  }
+  nav a:hover, nav a.active { background: var(--surface2); color: var(--text); }
+  nav a .icon { width: 18px; text-align: center; font-size: 1rem; }
+
+  main { flex: 1; padding: 28px; overflow-y: auto; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  h2 { font-size: 1.25rem; font-weight: 600; margin-bottom: 6px; }
+  .subtitle { color: var(--muted); font-size: 0.88rem; margin-bottom: 24px; }
+
+  /* ── CARDS ── */
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px;
+  }
+  .card .card-label { font-size: 0.78rem; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .05em; }
+  .card .card-value { font-size: 1.6rem; font-weight: 700; }
+  .card .card-value.green { color: var(--green); }
+  .card .card-value.red { color: var(--red); }
+  .card .card-value.blue { color: var(--blue); }
+  .card .card-value.yellow { color: var(--yellow); }
+
+  /* ── TABLE ── */
+  .table-wrap {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden;
+  }
+  .table-wrap .table-header {
+    padding: 14px 18px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .table-wrap .table-header h3 { font-size: 0.95rem; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  th { padding: 10px 16px; text-align: left; color: var(--muted); font-weight: 500;
+    font-size: 0.78rem; text-transform: uppercase; letter-spacing: .05em;
+    border-bottom: 1px solid var(--border); background: var(--surface2); }
+  td { padding: 10px 16px; border-bottom: 1px solid #1e242c; vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--surface2); }
+
+  /* ── EVENT BADGES ── */
+  .ev { padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 600; }
+  .ev.LOGIN_OK    { background: var(--green-dim); color: var(--green); }
+  .ev.LOGIN_FAIL  { background: #2d1215; color: var(--red); }
+  .ev.LOGOUT      { background: #1c2128; color: var(--muted); }
+  .ev.ACCESS      { background: #1c2d4a; color: var(--blue); }
+  .ev.ACCESS_DENIED { background: #2d2008; color: var(--yellow); }
+  .ev.AUTH_FAIL   { background: #2d1215; color: var(--red); }
+  .ev.SERVER_START { background: #1a2a1a; color: var(--green); }
+
+  /* ── API TESTER ── */
+  .endpoint-list { display: flex; flex-direction: column; gap: 10px; }
+  .endpoint {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden;
+  }
+  .endpoint-head {
+    display: flex; align-items: center; gap: 12px; padding: 12px 16px;
+    cursor: pointer; transition: background .15s;
+  }
+  .endpoint-head:hover { background: var(--surface2); }
+  .method { font-size: 0.75rem; font-weight: 700; padding: 2px 8px;
+    border-radius: 4px; min-width: 44px; text-align: center; }
+  .method.GET { background: #1c2d4a; color: var(--blue); }
+  .method.POST { background: var(--green-dim); color: var(--green); }
+  .endpoint-path { font-family: monospace; font-size: 0.9rem; flex: 1; }
+  .endpoint-desc { color: var(--muted); font-size: 0.82rem; }
+  .endpoint-body { border-top: 1px solid var(--border); padding: 14px 16px; display: none; }
+  .endpoint-body.open { display: block; }
+  .response-box {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+    padding: 12px; font-family: monospace; font-size: 0.82rem; white-space: pre-wrap;
+    color: var(--green); max-height: 200px; overflow-y: auto; margin-top: 10px;
+  }
+
+  /* ── PROFILE ── */
+  .profile-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 28px; max-width: 480px;
+  }
+  .profile-avatar {
+    width: 64px; height: 64px; background: var(--blue);
+    border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-size: 1.6rem; font-weight: 700; margin-bottom: 16px;
+  }
+  .profile-row { display: flex; gap: 8px; margin-bottom: 10px; align-items: center; }
+  .profile-key { color: var(--muted); font-size: 0.85rem; width: 120px; flex-shrink: 0; }
+  .profile-val { font-size: 0.9rem; }
+  .mono { font-family: monospace; }
+
+  .toast {
+    position: fixed; bottom: 24px; right: 24px;
+    background: var(--surface); border: 1px solid var(--green);
+    color: var(--green); padding: 10px 18px; border-radius: var(--radius);
+    font-size: 0.88rem; font-weight: 500; opacity: 0; transition: opacity .3s;
+    pointer-events: none; z-index: 999;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ LOGIN ═══════════════ -->
+<div id="login-screen">
+  <div class="login-card">
+    <div class="logo">
+      <div class="icon">🔐</div>
+      <h1>CSA Lab — Acesso Seguro</h1>
+      <p>Autenticação via JWT · Restrito à VPN</p>
+    </div>
+    <div class="field">
+      <label>Usuário</label>
+      <input type="text" id="inp-user" placeholder="admin / professor / usuario" autocomplete="off">
+    </div>
+    <div class="field">
+      <label>Senha</label>
+      <input type="password" id="inp-pass" placeholder="••••••••">
+    </div>
+    <button class="btn" onclick="doLogin()">Entrar</button>
+    <div id="login-error"></div>
+  </div>
+</div>
+
+<!-- ═══════════════ APP ═══════════════ -->
+<div id="app-screen">
+  <header>
+    <div class="brand">🔒 <span>CSA</span> Lab</div>
+    <span class="badge online">● VPN Ativa</span>
+    <span id="header-role" class="badge"></span>
+    <span id="header-user" style="font-size:.85rem;color:var(--muted)"></span>
+    <button class="btn ghost sm" onclick="doLogout()">Sair</button>
+  </header>
+
+  <div class="layout">
+    <nav>
+      <div class="nav-section">Principal</div>
+      <a class="active" onclick="showPage('dashboard')">
+        <span class="icon">📊</span> Dashboard
+      </a>
+      <a onclick="showPage('api')">
+        <span class="icon">⚡</span> Testar API
+      </a>
+
+      <div class="nav-section">Acesso</div>
+      <a onclick="showPage('users')" id="nav-users">
+        <span class="icon">👥</span> Usuários
+      </a>
+      <a onclick="showPage('logs')" id="nav-logs">
+        <span class="icon">📋</span> Logs de Auditoria
+      </a>
+
+      <div class="nav-section">Conta</div>
+      <a onclick="showPage('profile')">
+        <span class="icon">👤</span> Perfil
+      </a>
+    </nav>
+
+    <main>
+
+      <!-- DASHBOARD -->
+      <div class="page active" id="page-dashboard">
+        <h2>Dashboard</h2>
+        <p class="subtitle">Resumo do ambiente seguro — atualizado em tempo real.</p>
+        <div class="grid" id="summary-cards">
+          <div class="card"><div class="card-label">Total de Eventos</div><div class="card-value blue" id="s-total">—</div></div>
+          <div class="card"><div class="card-label">Logins bem-sucedidos</div><div class="card-value green" id="s-ok">—</div></div>
+          <div class="card"><div class="card-label">Falhas de Login</div><div class="card-value red" id="s-fail">—</div></div>
+          <div class="card"><div class="card-label">Acessos Negados</div><div class="card-value yellow" id="s-denied">—</div></div>
+        </div>
+        <div class="table-wrap">
+          <div class="table-header">
+            <h3>Últimos eventos</h3>
+            <button class="btn ghost sm" onclick="loadDashboard()">↺ Atualizar</button>
+          </div>
+          <table>
+            <thead><tr><th>Timestamp</th><th>Evento</th><th>Usuário</th><th>IP Cliente</th><th>Detalhe</th></tr></thead>
+            <tbody id="dash-logs"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- API TESTER -->
+      <div class="page" id="page-api">
+        <h2>Testar Endpoints</h2>
+        <p class="subtitle">Dispare requisições autenticadas com seu JWT atual.</p>
+        <div class="endpoint-list">
+
+          <div class="endpoint">
+            <div class="endpoint-head" onclick="toggleEp(this)">
+              <span class="method GET">GET</span>
+              <span class="endpoint-path">/api/status</span>
+              <span class="endpoint-desc">Status do servidor — todos os usuários</span>
+            </div>
+            <div class="endpoint-body">
+              <button class="btn sm" onclick="callApi('/api/status','GET',this)">Executar</button>
+              <div class="response-box">Clique em Executar...</div>
+            </div>
+          </div>
+
+          <div class="endpoint">
+            <div class="endpoint-head" onclick="toggleEp(this)">
+              <span class="method GET">GET</span>
+              <span class="endpoint-path">/api/users</span>
+              <span class="endpoint-desc">Lista de usuários — admin e professor</span>
+            </div>
+            <div class="endpoint-body">
+              <button class="btn sm" onclick="callApi('/api/users','GET',this)">Executar</button>
+              <div class="response-box">Clique em Executar...</div>
+            </div>
+          </div>
+
+          <div class="endpoint">
+            <div class="endpoint-head" onclick="toggleEp(this)">
+              <span class="method GET">GET</span>
+              <span class="endpoint-path">/api/secret</span>
+              <span class="endpoint-desc">Dado confidencial — admin e professor</span>
+            </div>
+            <div class="endpoint-body">
+              <button class="btn sm" onclick="callApi('/api/secret','GET',this)">Executar</button>
+              <div class="response-box">Clique em Executar...</div>
+            </div>
+          </div>
+
+          <div class="endpoint">
+            <div class="endpoint-head" onclick="toggleEp(this)">
+              <span class="method GET">GET</span>
+              <span class="endpoint-path">/api/logs</span>
+              <span class="endpoint-desc">Auditoria completa — somente admin</span>
+            </div>
+            <div class="endpoint-body">
+              <button class="btn sm" onclick="callApi('/api/logs','GET',this)">Executar</button>
+              <div class="response-box">Clique em Executar...</div>
+            </div>
+          </div>
+
+          <div class="endpoint">
+            <div class="endpoint-head" onclick="toggleEp(this)">
+              <span class="method GET">GET</span>
+              <span class="endpoint-path">/api/logs/summary</span>
+              <span class="endpoint-desc">Resumo estatístico — todos autenticados</span>
+            </div>
+            <div class="endpoint-body">
+              <button class="btn sm" onclick="callApi('/api/logs/summary','GET',this)">Executar</button>
+              <div class="response-box">Clique em Executar...</div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- USERS -->
+      <div class="page" id="page-users">
+        <h2>Usuários</h2>
+        <p class="subtitle">Lista de usuários cadastrados na aplicação.</p>
+        <div class="table-wrap">
+          <div class="table-header">
+            <h3>Usuários registrados</h3>
+            <button class="btn ghost sm" onclick="loadUsers()">↺ Atualizar</button>
+          </div>
+          <table>
+            <thead><tr><th>#</th><th>Usuário</th><th>Papel</th><th>Criado em</th></tr></thead>
+            <tbody id="users-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- LOGS -->
+      <div class="page" id="page-logs">
+        <h2>Logs de Auditoria</h2>
+        <p class="subtitle">Registro completo de eventos — disponível apenas para o Admin.</p>
+        <div class="table-wrap">
+          <div class="table-header">
+            <h3>Trilha de auditoria</h3>
+            <button class="btn ghost sm" onclick="loadLogs()">↺ Atualizar</button>
+          </div>
+          <table>
+            <thead><tr><th>#</th><th>Timestamp</th><th>Evento</th><th>Usuário</th><th>IP</th><th>Detalhe</th></tr></thead>
+            <tbody id="logs-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- PROFILE -->
+      <div class="page" id="page-profile">
+        <h2>Perfil</h2>
+        <p class="subtitle">Informações da sessão atual.</p>
+        <div class="profile-card">
+          <div class="profile-avatar" id="prof-avatar">—</div>
+          <div class="profile-row"><span class="profile-key">Usuário</span><span class="profile-val" id="prof-user">—</span></div>
+          <div class="profile-row"><span class="profile-key">Papel</span><span class="profile-val" id="prof-role">—</span></div>
+          <div class="profile-row"><span class="profile-key">IP do Cliente</span><span class="profile-val mono" id="prof-ip">—</span></div>
+          <div class="profile-row"><span class="profile-key">IP do Servidor</span><span class="profile-val mono" id="prof-srv">—</span></div>
+          <div class="profile-row"><span class="profile-key">Token JWT</span><span class="profile-val mono" id="prof-token" style="word-break:break-all;font-size:.78rem;color:var(--muted)">—</span></div>
+          <div style="margin-top:20px">
+            <button class="btn danger sm" onclick="doLogout()">Encerrar sessão</button>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let TOKEN = null;
+let CURRENT_USER = null;
+let CURRENT_ROLE = null;
+
+// ── Login ──
+document.getElementById('inp-pass').addEventListener('keydown', e => {
+  if (e.key === 'Enter') doLogin();
+});
+
+async function doLogin() {
+  const user = document.getElementById('inp-user').value.trim();
+  const pass = document.getElementById('inp-pass').value;
+  const err  = document.getElementById('login-error');
+  err.style.display = 'none';
+
+  try {
+    const res = await fetch('/api/login', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({username: user, password: pass})
+    });
+    const data = await res.json();
+    if (!res.ok) { err.textContent = data.error || 'Erro desconhecido'; err.style.display='block'; return; }
+
+    TOKEN = data.token;
+    CURRENT_USER = data.username;
+    CURRENT_ROLE = data.role;
+
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('app-screen').style.display   = 'flex';
+    document.getElementById('header-user').textContent    = CURRENT_USER;
+
+    const roleEl = document.getElementById('header-role');
+    roleEl.textContent = CURRENT_ROLE;
+    roleEl.className   = `badge ${CURRENT_ROLE}`;
+
+    // Oculta nav items por role
+    if (CURRENT_ROLE === 'user') {
+      document.getElementById('nav-users').style.display = 'none';
+      document.getElementById('nav-logs').style.display  = 'none';
+    }
+
+    loadDashboard();
+    loadProfile();
+
+  } catch(e) { err.textContent = 'Erro de rede'; err.style.display='block'; }
+}
+
+async function doLogout() {
+  if (TOKEN) await authFetch('/api/logout','POST').catch(()=>{});
+  TOKEN = null; CURRENT_USER = null; CURRENT_ROLE = null;
+  document.getElementById('app-screen').style.display   = 'none';
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('inp-pass').value = '';
+}
+
+// ── Auth fetch helper ──
+async function authFetch(url, method='GET', body=null) {
+  const opts = { method, headers: {'Authorization': `Bearer ${TOKEN}`} };
+  if (body) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+  return fetch(url, opts);
+}
+
+// ── Pages ──
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('nav a').forEach(a => a.classList.remove('active'));
+  document.getElementById(`page-${name}`).classList.add('active');
+  event.currentTarget && event.currentTarget.classList.add('active');
+  if (name === 'logs')    loadLogs();
+  if (name === 'users')   loadUsers();
+  if (name === 'profile') loadProfile();
+}
+
+// ── Dashboard ──
+async function loadDashboard() {
+  const [sumRes, logRes] = await Promise.all([
+    authFetch('/api/logs/summary'),
+    authFetch('/api/logs')
+  ]);
+  if (sumRes.ok) {
+    const s = await sumRes.json();
+    document.getElementById('s-total').textContent  = s.total_events;
+    document.getElementById('s-ok').textContent     = s.logins_ok;
+    document.getElementById('s-fail').textContent   = s.logins_fail;
+    document.getElementById('s-denied').textContent = s.access_denied;
+  }
+  if (logRes.ok) {
+    const logs = await logRes.json();
+    const tbody = document.getElementById('dash-logs');
+    tbody.innerHTML = logs.slice(0,10).map(l => `
+      <tr>
+        <td style="color:var(--muted);font-size:.8rem">${l.timestamp}</td>
+        <td><span class="ev ${l.event}">${l.event}</span></td>
+        <td>${l.username || '—'}</td>
+        <td style="font-family:monospace;font-size:.82rem">${l.client_ip || '—'}</td>
+        <td style="color:var(--muted);font-size:.82rem">${l.detail || '—'}</td>
+      </tr>`).join('');
+  } else {
+    document.getElementById('dash-logs').innerHTML =
+      '<tr><td colspan="5" style="color:var(--muted);text-align:center;padding:20px">Visualização de logs restrita ao administrador</td></tr>';
+  }
+}
+
+// ── Users ──
+async function loadUsers() {
+  const res = await authFetch('/api/users');
+  const tbody = document.getElementById('users-tbody');
+  if (!res.ok) {
+    tbody.innerHTML = '<tr><td colspan="4" style="color:var(--red);text-align:center;padding:20px">Acesso negado — permissão insuficiente</td></tr>';
+    return;
+  }
+  const users = await res.json();
+  tbody.innerHTML = users.map(u => `
+    <tr>
+      <td style="color:var(--muted)">${u.id}</td>
+      <td><strong>${u.username}</strong></td>
+      <td><span class="badge ${u.role}">${u.role}</span></td>
+      <td style="color:var(--muted);font-size:.82rem">${u.created_at}</td>
+    </tr>`).join('');
+}
+
+// ── Logs ──
+async function loadLogs() {
+  const res = await authFetch('/api/logs');
+  const tbody = document.getElementById('logs-tbody');
+  if (!res.ok) {
+    tbody.innerHTML = '<tr><td colspan="6" style="color:var(--red);text-align:center;padding:20px">Acesso negado — apenas o Admin pode visualizar logs completos</td></tr>';
+    return;
+  }
+  const logs = await res.json();
+  tbody.innerHTML = logs.map(l => `
+    <tr>
+      <td style="color:var(--muted)">${l.id}</td>
+      <td style="font-size:.8rem;color:var(--muted)">${l.timestamp}</td>
+      <td><span class="ev ${l.event}">${l.event}</span></td>
+      <td>${l.username || '—'}</td>
+      <td style="font-family:monospace;font-size:.82rem">${l.client_ip || '—'}</td>
+      <td style="color:var(--muted);font-size:.82rem">${l.detail || '—'}</td>
+    </tr>`).join('');
+}
+
+// ── Profile ──
+async function loadProfile() {
+  const res = await authFetch('/api/status');
+  if (!res.ok) return;
+  const d = await res.json();
+  document.getElementById('prof-avatar').textContent = CURRENT_USER[0].toUpperCase();
+  document.getElementById('prof-user').textContent   = d.user;
+  document.getElementById('prof-role').textContent   = d.role;
+  document.getElementById('prof-ip').textContent     = d.client_ip;
+  document.getElementById('prof-srv').textContent    = d.server_ip;
+  document.getElementById('prof-token').textContent  = TOKEN;
+}
+
+// ── API Tester ──
+function toggleEp(head) {
+  const body = head.nextElementSibling;
+  body.classList.toggle('open');
+}
+
+async function callApi(url, method, btn) {
+  const box = btn.nextElementSibling;
+  box.textContent = 'Aguardando...';
+  box.style.color = 'var(--muted)';
+  try {
+    const res = await authFetch(url, method);
+    const data = await res.json();
+    box.textContent = JSON.stringify(data, null, 2);
+    box.style.color = res.ok ? 'var(--green)' : 'var(--red)';
+  } catch(e) { box.textContent = 'Erro de rede: ' + e.message; box.style.color='var(--red)'; }
+}
+
+// ── Toast ──
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+</script>
+</body>
+</html>
